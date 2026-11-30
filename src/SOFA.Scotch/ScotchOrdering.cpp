@@ -26,6 +26,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <locale>
+#include <sstream>
+#include <string>
 extern "C" {
     #include <scotch.h>
 }
@@ -63,25 +66,115 @@ struct ScotchStrategy
 };
 
 /**
- * Ordering strategy. It is the default Scotch strategy (SCOTCH_STRATQUALITY,
- * imbalance ratio 0.2), except for the ordering of the leaves of the nested
- * dissection:
- * - halo approximate minimum degree (d) instead of halo approximate minimum
- *   fill (f)
- * - no amalgamation of the column blocks (cmin=0 instead of 15). The default
- *   amalgamation targets supernodal (block) solvers, but it increases the
- *   fill-in of the scalar factorizations used in SOFA.
- * On 3D hexahedral meshes, it reduces the fill-in by ~12% compared to the
- * default strategy, which makes it on par with METIS_NodeND.
+ * Parameters of the nested dissection ordering strategy.
+ *
+ * Scotch only accepts strategies as strings (see "Graph ordering strategies"
+ * in the Scotch user's guide); its C API offers no named parameters, only a
+ * few coarse flags (SCOTCH_stratGraphOrderBuild). The string is therefore
+ * built from these named parameters by buildOrderingStrategy().
+ *
+ * The values are those of the default Scotch strategy
+ * (SCOTCH_stratGraphOrderBuild with SCOTCH_STRATQUALITY and an imbalance ratio
+ * of 0.2), except for the ordering of the leaves (see below).
  */
-constexpr const char* orderingStrategy =
-    "c{rat=0.7,"
-    "cpr=n{sep=/(vert>240)?m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}}"
-    "|m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}};,"
-    "ole=d{cmin=0,cmax=100000,frat=0.0},ose=g},"
-    "unc=n{sep=/(vert>240)?m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}}"
-    "|m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}};,"
-    "ole=d{cmin=0,cmax=100000,frat=0.0},ose=g}}";
+struct OrderingStrategyParameters
+{
+    /// The graph is compressed (vertices with the same neighbors, e.g. the 3
+    /// dofs of a node, are merged) if the number of vertices is reduced below
+    /// this ratio.
+    double compressionRatio = 0.7;
+
+    /// Subgraphs with at most this number of vertices are not dissected
+    /// anymore: they are the leaves of the nested dissection.
+    int maxLeafSize = 240;
+
+    /// The separators are computed several times, and the best one is kept.
+    int nbSeparatorAttempts = 2;
+
+    /// Maximum imbalance between the two parts separated by a separator.
+    double balanceRatio = 0.2;
+
+    /// Multilevel separator: the graph is coarsened down to this number of vertices...
+    int coarsestGraphSize = 100;
+    /// ... unless a coarsening step does not reduce the number of vertices below this ratio.
+    double coarseningRatio = 0.7;
+
+    /// Number of runs of the greedy graph-growing method computing the
+    /// separator of the coarsest graph.
+    int nbGreedyPasses = 10;
+
+    /// During uncoarsening, the separator is refined in a band graph made of
+    /// the vertices at most this distance away from the separator.
+    int refinementBandWidth = 3;
+
+    /// Ordering of the leaves: halo approximate minimum degree. The Scotch
+    /// default is halo approximate minimum fill, which gives more fill-in on
+    /// the SOFA meshes that were tested.
+    char leafOrderingMethod = 'd';
+
+    /// Minimum size of the column blocks built when ordering the leaves. The
+    /// Scotch default (15) amalgamates small column blocks, which suits
+    /// supernodal (block) solvers but increases the fill-in of the scalar
+    /// factorizations used in SOFA: no amalgamation here.
+    int leafMinColumnBlockSize = 0;
+};
+
+std::string toString(const double value)
+{
+    std::ostringstream stream;
+    stream.imbue(std::locale::classic());
+    stream << value;
+    return stream.str();
+}
+
+/**
+ * Builds the Scotch strategy string corresponding to the parameters.
+ *
+ * With the default parameters, compared to the default Scotch strategy, it
+ * reduces the fill-in by ~12% on 3D hexahedral meshes, which makes it on par
+ * with METIS_NodeND.
+ */
+std::string buildOrderingStrategy(const OrderingStrategyParameters& p)
+{
+    const std::string bal = toString(p.balanceRatio);
+
+    // Vertex Fiduccia-Mattheyses refinement of a separator
+    const std::string fmRefinement = "f{bal=" + bal + "}";
+
+    // Greedy graph-growing separator
+    const std::string greedy = "h{pass=" + std::to_string(p.nbGreedyPasses) + "}";
+
+    // Refinement in a band graph around the separator. If it fails, the
+    // separator is refined on the whole graph, optionally after a greedy pass.
+    const std::string bandRefinement = "b{width=" + std::to_string(p.refinementBandWidth)
+        + ",bnd=" + fmRefinement + ",org=(|" + greedy + ")" + fmRefinement + "}";
+
+    // Multilevel separator: coarsening, greedy separator of the coarsest
+    // graph, then refinement during uncoarsening
+    const std::string multilevel = "m{rat=" + toString(p.coarseningRatio)
+        + ",vert=" + std::to_string(p.coarsestGraphSize)
+        + ",low=" + greedy + ",asc=" + bandRefinement + "}";
+
+    // Several attempts: the best separator is kept
+    std::string separator = multilevel;
+    for (int i = 1; i < p.nbSeparatorAttempts; ++i)
+    {
+        separator += "|" + multilevel;
+    }
+
+    // Leaf ordering, without extra fill-in when building the column blocks
+    const std::string leafOrdering = std::string(1, p.leafOrderingMethod)
+        + "{cmin=" + std::to_string(p.leafMinColumnBlockSize) + ",cmax=100000,frat=0.0}";
+
+    // Nested dissection: separate while the subgraph is larger than the
+    // maximum leaf size. Separators are ordered with Gibbs-Poole-Stockmeyer (g).
+    const std::string nestedDissection = "n{sep=/(vert>" + std::to_string(p.maxLeafSize) + ")?"
+        + separator + ";,ole=" + leafOrdering + ",ose=g}";
+
+    // Nested dissection, on the compressed graph if compression is worth it
+    return "c{rat=" + toString(p.compressionRatio)
+        + ",cpr=" + nestedDissection + ",unc=" + nestedDissection + "}";
+}
 
 struct ScotchContext
 {
@@ -119,7 +212,8 @@ bool computeScotchNestedDissection(
         return false;
     }
 
-    if (SCOTCH_stratGraphOrder(&strategy.strategy, orderingStrategy) != 0)
+    static const std::string orderingStrategy = buildOrderingStrategy({});
+    if (SCOTCH_stratGraphOrder(&strategy.strategy, orderingStrategy.c_str()) != 0)
     {
         msg_error("Scotch") << "Invalid Scotch ordering strategy";
         setIdentity(nbVertices, perm, iperm);
