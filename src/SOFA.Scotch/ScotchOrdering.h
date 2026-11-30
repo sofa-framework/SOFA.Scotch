@@ -28,7 +28,8 @@ namespace sofascotch
 
 /**
  * Computes a fill-reducing ordering of a graph using the nested dissection
- * method of the Scotch library, with the default Scotch ordering strategy.
+ * method of the Scotch library. The strategy is the default Scotch one, with
+ * the leaves ordered for a scalar (non-supernodal) factorization.
  *
  * The graph is given as an adjacency structure in compressed storage format
  * (0-based, the same as the METIS input format): the neighbors of vertex i

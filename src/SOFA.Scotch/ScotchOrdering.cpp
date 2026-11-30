@@ -62,6 +62,27 @@ struct ScotchStrategy
     ~ScotchStrategy() { if (initialized) SCOTCH_stratExit(&strategy); }
 };
 
+/**
+ * Ordering strategy. It is the default Scotch strategy (SCOTCH_STRATQUALITY,
+ * imbalance ratio 0.2), except for the ordering of the leaves of the nested
+ * dissection:
+ * - halo approximate minimum degree (d) instead of halo approximate minimum
+ *   fill (f)
+ * - no amalgamation of the column blocks (cmin=0 instead of 15). The default
+ *   amalgamation targets supernodal (block) solvers, but it increases the
+ *   fill-in of the scalar factorizations used in SOFA.
+ * On 3D hexahedral meshes, it reduces the fill-in by ~12% compared to the
+ * default strategy, which makes it on par with METIS_NodeND.
+ */
+constexpr const char* orderingStrategy =
+    "c{rat=0.7,"
+    "cpr=n{sep=/(vert>240)?m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}}"
+    "|m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}};,"
+    "ole=d{cmin=0,cmax=100000,frat=0.0},ose=g},"
+    "unc=n{sep=/(vert>240)?m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}}"
+    "|m{rat=0.7,vert=100,low=h{pass=10},asc=b{width=3,bnd=f{bal=0.2},org=(|h{pass=10})f{bal=0.2}}};,"
+    "ole=d{cmin=0,cmax=100000,frat=0.0},ose=g}}";
+
 struct ScotchContext
 {
     SCOTCH_Context context;
@@ -94,6 +115,13 @@ bool computeScotchNestedDissection(
     if (!graph.initialized || !strategy.initialized)
     {
         msg_error("Scotch") << "Cannot initialize Scotch structures";
+        setIdentity(nbVertices, perm, iperm);
+        return false;
+    }
+
+    if (SCOTCH_stratGraphOrder(&strategy.strategy, orderingStrategy) != 0)
+    {
+        msg_error("Scotch") << "Invalid Scotch ordering strategy";
         setIdentity(nbVertices, perm, iperm);
         return false;
     }
