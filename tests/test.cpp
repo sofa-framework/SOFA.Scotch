@@ -107,7 +107,7 @@ void expectValidPermutation(const sofa::type::vector<int>& perm, const sofa::typ
     }
 }
 
-sofa::type::vector<int> computePermutation(MatrixType& matrix, sofa::type::vector<int>& invPerm)
+sofa::type::vector<int> computePermutation(MatrixType& matrix, sofa::type::vector<int>& invPerm, const int nbThreads = 1)
 {
     const auto n = static_cast<int>(matrix.rowSize());
     sofa::core::behavior::BaseOrderingMethod::SparseMatrixPattern pattern;
@@ -117,6 +117,7 @@ sofa::type::vector<int> computePermutation(MatrixType& matrix, sofa::type::vecto
     pattern.colsIndex = matrix.colsIndex.data();
 
     const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    ordering->d_nbThreads.setValue(nbThreads);
     sofa::type::vector<int> perm(n);
     invPerm.resize(n);
     ordering->computePermutation(pattern, perm.data(), invPerm.data());
@@ -164,6 +165,40 @@ TEST(ScotchOrderingMethod, deterministic)
 
     EXPECT_EQ(perm1, perm2);
     EXPECT_EQ(invPerm1, invPerm2);
+}
+
+/// The number of threads can be chosen: the result is still a valid and reproducible permutation
+TEST(ScotchOrderingMethod, nbThreads)
+{
+    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    EXPECT_EQ(ordering->d_nbThreads.getValue(), 1);
+
+    MatrixType matrix = gridLaplacian(20);
+    for (const int nbThreads : { 0, 1, 2 })
+    {
+        sofa::type::vector<int> invPerm1, invPerm2;
+        const auto perm1 = computePermutation(matrix, invPerm1, nbThreads);
+        const auto perm2 = computePermutation(matrix, invPerm2, nbThreads);
+
+        expectValidPermutation(perm1, invPerm1);
+        EXPECT_EQ(perm1, perm2) << "with " << nbThreads << " thread(s)";
+        EXPECT_EQ(invPerm1, invPerm2) << "with " << nbThreads << " thread(s)";
+    }
+}
+
+/// A negative number of threads falls back to the default behavior
+TEST(ScotchOrderingMethod, negativeNbThreads)
+{
+    sofa::helper::logging::MessageDispatcher::addHandler(sofa::testing::MainGtestMessageHandler::getInstance());
+
+    MatrixType matrix = gridLaplacian(5);
+    sofa::type::vector<int> invPerm;
+    sofa::type::vector<int> perm;
+    {
+        EXPECT_MSG_EMIT(Warning);
+        perm = computePermutation(matrix, invPerm, -1);
+    }
+    expectValidPermutation(perm, invPerm);
 }
 
 /// The nested dissection must reduce the fill-in compared to the natural ordering

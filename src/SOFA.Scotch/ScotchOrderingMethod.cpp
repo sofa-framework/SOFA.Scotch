@@ -33,6 +33,16 @@ void registerScotchOrderingMethod(sofa::core::ObjectFactory* factory)
     .add<ScotchOrderingMethod>());
 }
 
+ScotchOrderingMethod::ScotchOrderingMethod()
+    : d_nbThreads(initData(&d_nbThreads, 1, "nbThreads",
+        "Number of threads used by Scotch to compute the ordering. "
+        "0 uses all the available cores. The default (1) avoids the threading "
+        "overhead, which dominates on small matrices; more threads can speed up "
+        "the ordering of large matrices. The permutation may depend on the number "
+        "of threads."))
+{
+}
+
 std::string ScotchOrderingMethod::methodName() const
 {
     return "Scotch";
@@ -102,8 +112,15 @@ void ScotchOrderingMethod::computePermutation(
     sofa::type::vector<int> xadj, adj;
     buildSymmetricAdjacency(inPattern.matrixSize, inPattern.rowBegin, inPattern.colsIndex, xadj, adj);
 
+    int nbThreads = d_nbThreads.getValue();
+    if (nbThreads < 0)
+    {
+        msg_warning() << "Invalid number of threads (" << nbThreads << "): all the available cores are used.";
+        nbThreads = 0;
+    }
+
     if (!computeScotchNestedDissection(inPattern.matrixSize, xadj.data(), adj.data(),
-            outPermutation, outInversePermutation))
+            outPermutation, outInversePermutation, nbThreads))
     {
         msg_error() << "Failed to compute the ordering with Scotch: identity permutation is used instead.";
     }

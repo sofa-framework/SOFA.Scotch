@@ -43,6 +43,12 @@ public:
         const SparseMatrixPattern& inPattern,
         int* outPermutation,
         int* outInversePermutation) override;
+
+    /// Number of threads used by Scotch to compute the ordering (default 1, 0: all the available cores)
+    sofa::Data<int> d_nbThreads;
+
+protected:
+    ScotchOrderingMethod();
 };
 
 }

@@ -41,11 +41,15 @@ namespace sofascotch
  *
  * The ordering is computed in a dedicated Scotch context, in deterministic
  * mode and with a private random generator reset at each call, so that the
- * result only depends on the input graph.
+ * result only depends on the input graph and on the number of threads.
  *
+ * \param nbThreads Number of threads used by Scotch. 0 (or a negative value)
+ * uses all the available cores. It has no effect if Scotch was compiled
+ * without thread support.
  * \return true on success. On failure, perm and iperm are set to the identity.
  */
 SOFA_SCOTCH_API bool computeScotchNestedDissection(
-    int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm);
+    int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
+    int nbThreads = 1);
 
 }

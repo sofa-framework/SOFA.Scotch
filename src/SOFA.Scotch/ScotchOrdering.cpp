@@ -73,7 +73,8 @@ struct ScotchContext
 }
 
 bool computeScotchNestedDissection(
-    const int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm)
+    const int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
+    const int nbThreads)
 {
     if (nbVertices <= 0)
     {
@@ -130,6 +131,17 @@ bool computeScotchNestedDissection(
     // Declared after the graph so that it is destroyed before it.
     ScotchContext context;
     ScotchGraph contextGraph;
+
+    // Without an explicit call, the thread system of the context is started
+    // with as many threads as available cores, which is what Scotch does with
+    // nbThreads <= 0.
+    if (context.initialized && nbThreads > 0
+        && SCOTCH_contextThreadSpawn(&context.context, nbThreads, nullptr) != 0)
+    {
+        msg_warning("Scotch") << "Cannot start " << nbThreads
+            << " thread(s) in Scotch: the default number of threads is used instead";
+    }
+
     if (!context.initialized || !contextGraph.initialized
         || SCOTCH_contextOptionSetNum(&context.context, SCOTCH_OPTIONNUMDETERMINISTIC, 1) != 0
         || SCOTCH_contextRandomClone(&context.context) != 0
