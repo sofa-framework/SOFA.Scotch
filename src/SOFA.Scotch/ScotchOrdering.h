@@ -1,0 +1,51 @@
+/******************************************************************************
+*                 SOFA, Simulation Open-Framework Architecture                *
+*                    (c) 2006 INRIA, USTL, UJF, CNRS, MGH                     *
+*                                                                             *
+* This program is free software; you can redistribute it and/or modify it     *
+* under the terms of the GNU Lesser General Public License as published by    *
+* the Free Software Foundation; either version 2.1 of the License, or (at     *
+* your option) any later version.                                             *
+*                                                                             *
+* This program is distributed in the hope that it will be useful, but WITHOUT *
+* ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or       *
+* FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public License *
+* for more details.                                                           *
+*                                                                             *
+* You should have received a copy of the GNU Lesser General Public License    *
+* along with this program. If not, see <http://www.gnu.org/licenses/>.        *
+*******************************************************************************
+* Authors: The SOFA Team and external contributors (see Authors.txt)          *
+*                                                                             *
+* Contact information: contact@sofa-framework.org                             *
+******************************************************************************/
+#pragma once
+
+#include <SOFA.Scotch/config.h>
+
+namespace sofascotch
+{
+
+/**
+ * Computes a fill-reducing ordering of a graph using the nested dissection
+ * method of the Scotch library, with the default Scotch ordering strategy.
+ *
+ * The graph is given as an adjacency structure in compressed storage format
+ * (0-based, the same as the METIS input format): the neighbors of vertex i
+ * are adj[xadj[i]], ..., adj[xadj[i+1]-1]. The graph must be symmetric (if j
+ * is a neighbor of i, i is a neighbor of j) and must not contain self-loops.
+ *
+ * The output follows the convention of METIS_NodeND: if A is the original
+ * matrix and A' the permuted matrix, row (column) i of A' is the perm[i]
+ * row (column) of A, and row (column) i of A is the iperm[i] row (column) of A'.
+ *
+ * The ordering is computed in a dedicated Scotch context, in deterministic
+ * mode and with a private random generator reset at each call, so that the
+ * result only depends on the input graph.
+ *
+ * \return true on success. On failure, perm and iperm are set to the identity.
+ */
+SOFA_SCOTCH_API bool computeScotchNestedDissection(
+    int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm);
+
+}

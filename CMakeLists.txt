@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.12)
 project(SOFA.Scotch VERSION 1.0 LANGUAGES CXX)
 
-find_package(Sofa.Core REQUIRED)
+find_package(Sofa.Component.LinearSolver.Direct REQUIRED)
 
 # ------------------------------------------------
 # Scotch dependency (https://gitlab.inria.fr/scotch/scotch)
@@ -71,14 +71,19 @@ endif()
 set(HEADER_FILES
     src/SOFA.Scotch/config.h.in
     src/SOFA.Scotch/init.h
+    src/SOFA.Scotch/EigenScotchOrdering.h
+    src/SOFA.Scotch/ScotchOrdering.h
+    src/SOFA.Scotch/ScotchOrderingMethod.h
 )
 
 set(SOURCE_FILES
     src/SOFA.Scotch/init.cpp
+    src/SOFA.Scotch/ScotchOrdering.cpp
+    src/SOFA.Scotch/ScotchOrderingMethod.cpp
 )
 
 add_library(${PROJECT_NAME} SHARED ${HEADER_FILES} ${SOURCE_FILES})
-target_link_libraries(${PROJECT_NAME} PUBLIC Sofa.Core)
+target_link_libraries(${PROJECT_NAME} PUBLIC Sofa.Component.LinearSolver.Direct)
 # scotcherr provides the error handling routines required by libscotch
 target_link_libraries(${PROJECT_NAME} PRIVATE SCOTCH::scotch SCOTCH::scotcherr)
 
@@ -88,6 +93,7 @@ sofa_create_package_with_targets(
     TARGETS ${PROJECT_NAME} AUTO_SET_TARGET_PROPERTIES
     INCLUDE_SOURCE_DIR "src"
     INCLUDE_INSTALL_DIR ${PROJECT_NAME}
+    EXAMPLE_INSTALL_DIR "examples"
     RELOCATABLE "plugins"
     )
     
