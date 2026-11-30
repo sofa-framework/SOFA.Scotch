@@ -30,10 +30,11 @@ namespace sofascotch
 
 /**
  * Fill-reducing ordering from the Scotch library, usable as an ordering
- * method in the Eigen sparse solvers. It is the Scotch counterpart of
- * Eigen::MetisOrdering and follows the same conventions.
+ * method in the Eigen sparse solvers. With the nested dissection, it is the
+ * Scotch counterpart of Eigen::MetisOrdering, and it follows the same
+ * conventions for all the algorithms.
  */
-template <typename StorageIndex>
+template <typename StorageIndex, ScotchOrderingAlgorithm Algorithm = ScotchOrderingAlgorithm::NestedDissection>
 class EigenScotchOrdering
 {
 public:
@@ -49,7 +50,7 @@ public:
         buildSymmetrizedGraph(A);
 
         IndexVector perm(m), iperm(m);
-        computeScotchNestedDissection(m, m_indexPtr.data(), m_innerIndices.data(), perm.data(), iperm.data());
+        computeScotchOrdering(Algorithm, m, m_indexPtr.data(), m_innerIndices.data(), perm.data(), iperm.data());
 
         // Same convention as Eigen::MetisOrdering
         matperm.resize(m);

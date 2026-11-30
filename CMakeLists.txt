@@ -71,15 +71,23 @@ endif()
 set(HEADER_FILES
     src/SOFA.Scotch/config.h.in
     src/SOFA.Scotch/init.h
+    src/SOFA.Scotch/BaseScotchOrderingMethod.h
     src/SOFA.Scotch/EigenScotchOrdering.h
+    src/SOFA.Scotch/ScotchGibbsPooleStockmeyerOrderingMethod.h
+    src/SOFA.Scotch/ScotchMinimumDegreeOrderingMethod.h
+    src/SOFA.Scotch/ScotchMinimumFillOrderingMethod.h
     src/SOFA.Scotch/ScotchOrdering.h
-    src/SOFA.Scotch/ScotchOrderingMethod.h
+    src/SOFA.Scotch/ScotchNestedDissectionOrderingMethod.h
 )
 
 set(SOURCE_FILES
     src/SOFA.Scotch/init.cpp
+    src/SOFA.Scotch/BaseScotchOrderingMethod.cpp
+    src/SOFA.Scotch/ScotchGibbsPooleStockmeyerOrderingMethod.cpp
+    src/SOFA.Scotch/ScotchMinimumDegreeOrderingMethod.cpp
+    src/SOFA.Scotch/ScotchMinimumFillOrderingMethod.cpp
     src/SOFA.Scotch/ScotchOrdering.cpp
-    src/SOFA.Scotch/ScotchOrderingMethod.cpp
+    src/SOFA.Scotch/ScotchNestedDissectionOrderingMethod.cpp
 )
 
 add_library(${PROJECT_NAME} SHARED ${HEADER_FILES} ${SOURCE_FILES})

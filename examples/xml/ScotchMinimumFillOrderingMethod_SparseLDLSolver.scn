@@ -1,17 +1,18 @@
 <?xml version="1.0"?>
 <!--
-    Beam under gravity, solved with EigenSparseLU, using the Scotch ordering.
-    This is the setting to use when the system matrix is not symmetric: the
-    ordering is computed on the pattern of A + A^T.
+    Beam under gravity, solved with SparseLDLSolver.
+    The fill-reducing permutation applied before the LDL^T factorization is
+    computed by the approximate minimum fill algorithm of the Scotch library,
+    applied on the whole graph.
 -->
 <Node name="root" dt="0.02" gravity="0 -10 0">
 
     <Node name="plugins">
-        <RequiredPlugin pluginName="SOFA.Scotch"/> <!-- Needed to use components [ScotchOrderingMethod] -->
+        <RequiredPlugin pluginName="SOFA.Scotch"/> <!-- Needed to use components [ScotchMinimumFillOrderingMethod] -->
         <RequiredPlugin pluginName="Sofa.Component.Constraint.Projective"/> <!-- Needed to use components [FixedProjectiveConstraint] -->
         <RequiredPlugin pluginName="Sofa.Component.Engine.Select"/> <!-- Needed to use components [BoxROI] -->
         <RequiredPlugin pluginName="Sofa.Component.IntegrationScheme.Backward"/> <!-- Needed to use components [EulerImplicitIntegrationScheme] -->
-        <RequiredPlugin pluginName="Sofa.Component.LinearSolver.Direct"/> <!-- Needed to use components [EigenSparseLU] -->
+        <RequiredPlugin pluginName="Sofa.Component.LinearSolver.Direct"/> <!-- Needed to use components [SparseLDLSolver] -->
         <RequiredPlugin pluginName="Sofa.Component.Mass"/> <!-- Needed to use components [UniformMass] -->
         <RequiredPlugin pluginName="Sofa.Component.SolidMechanics.FEM.Elastic"/> <!-- Needed to use components [HexahedronFEMForceField] -->
         <RequiredPlugin pluginName="Sofa.Component.StateContainer"/> <!-- Needed to use components [MechanicalObject] -->
@@ -27,8 +28,8 @@
     <Node name="Beam">
         <EulerImplicitIntegrationScheme name="odesolver" rayleighStiffness="0.1" rayleighMass="0.1" />
 
-        <ScotchOrderingMethod name="ordering"/>
-        <EigenSparseLU name="linearSolver" template="CompressedRowSparseMatrixMat3x3" orderingMethod="@ordering"/>
+        <ScotchMinimumFillOrderingMethod name="ordering"/>
+        <SparseLDLSolver name="linearSolver" template="CompressedRowSparseMatrixMat3x3" orderingMethod="@ordering"/>
 
         <MechanicalObject name="DoFs" />
         <UniformMass name="mass" totalMass="320" />

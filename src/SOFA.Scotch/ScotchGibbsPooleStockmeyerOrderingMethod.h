@@ -21,34 +21,28 @@
 ******************************************************************************/
 #pragma once
 
-#include <SOFA.Scotch/config.h>
-#include <sofa/core/behavior/BaseOrderingMethod.h>
-
+#include <SOFA.Scotch/BaseScotchOrderingMethod.h>
+#include <string_view>
 
 namespace sofascotch
 {
 
 /**
- * Fill-reducing ordering based on the nested dissection algorithm implemented
- * in the Scotch library. It is the Scotch counterpart of MetisOrderingMethod.
+ * Bandwidth-reducing ordering based on the Gibbs-Poole-Stockmeyer algorithm
+ * implemented in the Scotch library, applied on the whole graph. The permuted
+ * matrix is banded: it suits long and thin objects, but it produces much more
+ * fill-in than the nested dissection on bulky 3D objects.
  */
-class SOFA_SCOTCH_API ScotchOrderingMethod : public sofa::core::behavior::BaseOrderingMethod
+class SOFA_SCOTCH_API ScotchGibbsPooleStockmeyerOrderingMethod : public BaseScotchOrderingMethod
 {
 public:
-    SOFA_CLASS(ScotchOrderingMethod, sofa::core::behavior::BaseOrderingMethod);
+    SOFA_CLASS(ScotchGibbsPooleStockmeyerOrderingMethod, BaseScotchOrderingMethod);
+
+    /// Name of the method, also used as a key in the factories of the Eigen solvers
+    static constexpr std::string_view MethodName = "ScotchGibbsPooleStockmeyer";
 
     std::string methodName() const override;
-
-    void computePermutation(
-        const SparseMatrixPattern& inPattern,
-        int* outPermutation,
-        int* outInversePermutation) override;
-
-    /// Number of threads used by Scotch to compute the ordering (default 1, 0: all the available cores)
-    sofa::Data<int> d_nbThreads;
-
-protected:
-    ScotchOrderingMethod();
+    ScotchOrderingAlgorithm getOrderingAlgorithm() const override;
 };
 
 }

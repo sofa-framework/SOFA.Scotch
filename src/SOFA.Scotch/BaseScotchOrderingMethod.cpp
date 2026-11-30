@@ -19,21 +19,13 @@
 *                                                                             *
 * Contact information: contact@sofa-framework.org                             *
 ******************************************************************************/
-#include <SOFA.Scotch/ScotchOrderingMethod.h>
-#include <SOFA.Scotch/ScotchOrdering.h>
-#include <sofa/core/ObjectFactory.h>
+#include <SOFA.Scotch/BaseScotchOrderingMethod.h>
 #include <sofa/type/vector.h>
 
 namespace sofascotch
 {
 
-void registerScotchOrderingMethod(sofa::core::ObjectFactory* factory)
-{
-    factory->registerObjects(sofa::core::ObjectRegistrationData("Nested dissection algorithm implemented in the Scotch library.")
-    .add<ScotchOrderingMethod>());
-}
-
-ScotchOrderingMethod::ScotchOrderingMethod()
+BaseScotchOrderingMethod::BaseScotchOrderingMethod()
     : d_nbThreads(initData(&d_nbThreads, 1, "nbThreads",
         "Number of threads used by Scotch to compute the ordering. "
         "0 uses all the available cores. The default (1) avoids the threading "
@@ -41,11 +33,6 @@ ScotchOrderingMethod::ScotchOrderingMethod()
         "the ordering of large matrices. The permutation may depend on the number "
         "of threads."))
 {
-}
-
-std::string ScotchOrderingMethod::methodName() const
-{
-    return "Scotch";
 }
 
 namespace
@@ -105,7 +92,7 @@ void buildSymmetricAdjacency(const int n, const int* rowBegin, const int* colsIn
 
 }
 
-void ScotchOrderingMethod::computePermutation(
+void BaseScotchOrderingMethod::computePermutation(
     const SparseMatrixPattern& inPattern, int* outPermutation,
     int* outInversePermutation)
 {
@@ -119,7 +106,7 @@ void ScotchOrderingMethod::computePermutation(
         nbThreads = 0;
     }
 
-    if (!computeScotchNestedDissection(inPattern.matrixSize, xadj.data(), adj.data(),
+    if (!computeScotchOrdering(getOrderingAlgorithm(), inPattern.matrixSize, xadj.data(), adj.data(),
             outPermutation, outInversePermutation, nbThreads))
     {
         msg_error() << "Failed to compute the ordering with Scotch: identity permutation is used instead.";

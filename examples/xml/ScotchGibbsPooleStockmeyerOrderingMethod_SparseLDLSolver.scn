@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<!--
+    Beam under gravity, solved with SparseLDLSolver.
+    The permutation applied before the LDL^T factorization is computed by the
+    Gibbs-Poole-Stockmeyer bandwidth reduction algorithm of the Scotch library:
+    the permuted matrix is banded. It suits long and thin objects such as this
+    beam, but it produces much more fill-in than the nested dissection
+    (ScotchNestedDissectionOrderingMethod) on bulky 3D objects.
+-->
+<Node name="root" dt="0.02" gravity="0 -10 0">
+
+    <Node name="plugins">
+        <RequiredPlugin pluginName="SOFA.Scotch"/> <!-- Needed to use components [ScotchGibbsPooleStockmeyerOrderingMethod] -->
+        <RequiredPlugin pluginName="Sofa.Component.Constraint.Projective"/> <!-- Needed to use components [FixedProjectiveConstraint] -->
+        <RequiredPlugin pluginName="Sofa.Component.Engine.Select"/> <!-- Needed to use components [BoxROI] -->
+        <RequiredPlugin pluginName="Sofa.Component.IntegrationScheme.Backward"/> <!-- Needed to use components [EulerImplicitIntegrationScheme] -->
+        <RequiredPlugin pluginName="Sofa.Component.LinearSolver.Direct"/> <!-- Needed to use components [SparseLDLSolver] -->
+        <RequiredPlugin pluginName="Sofa.Component.Mass"/> <!-- Needed to use components [UniformMass] -->
+        <RequiredPlugin pluginName="Sofa.Component.SolidMechanics.FEM.Elastic"/> <!-- Needed to use components [HexahedronFEMForceField] -->
+        <RequiredPlugin pluginName="Sofa.Component.StateContainer"/> <!-- Needed to use components [MechanicalObject] -->
+        <RequiredPlugin pluginName="Sofa.Component.Topology.Container.Grid"/> <!-- Needed to use components [RegularGridTopology] -->
+        <RequiredPlugin pluginName="Sofa.Component.Visual"/> <!-- Needed to use components [VisualStyle] -->
+    </Node>
+
+    <VisualStyle displayFlags="showBehaviorModels showForceFields" />
+
+    <DefaultAnimationLoop name="animationLoop"/>
+    <DefaultVisualManagerLoop name="visualLoop"/>
+
+    <Node name="Beam">
+        <EulerImplicitIntegrationScheme name="odesolver" rayleighStiffness="0.1" rayleighMass="0.1" />
+
+        <ScotchGibbsPooleStockmeyerOrderingMethod name="ordering"/>
+        <SparseLDLSolver name="linearSolver" template="CompressedRowSparseMatrixMat3x3" orderingMethod="@ordering"/>
+
+        <MechanicalObject name="DoFs" />
+        <UniformMass name="mass" totalMass="320" />
+        <RegularGridTopology name="grid" nx="4" ny="4" nz="20" xmin="-9" xmax="-6" ymin="0" ymax="3" zmin="0" zmax="19" />
+        <BoxROI name="box" box="-10 -1 -0.0001  -5 4 0.0001"/>
+        <FixedProjectiveConstraint indices="@box.indices" />
+        <HexahedronFEMForceField name="FEM" youngModulus="4000" poissonRatio="0.3" method="large" />
+    </Node>
+
+</Node>

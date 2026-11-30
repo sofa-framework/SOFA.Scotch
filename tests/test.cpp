@@ -1,5 +1,8 @@
 #include <SOFA.Scotch/EigenScotchOrdering.h>
-#include <SOFA.Scotch/ScotchOrderingMethod.h>
+#include <SOFA.Scotch/ScotchGibbsPooleStockmeyerOrderingMethod.h>
+#include <SOFA.Scotch/ScotchMinimumDegreeOrderingMethod.h>
+#include <SOFA.Scotch/ScotchMinimumFillOrderingMethod.h>
+#include <SOFA.Scotch/ScotchNestedDissectionOrderingMethod.h>
 #include <SOFA.Scotch/init.h>
 
 #include <sofa/component/linearsolver/direct/EigenSimplicialLDLT.h>
@@ -116,12 +119,31 @@ sofa::type::vector<int> computePermutation(MatrixType& matrix, sofa::type::vecto
     pattern.rowBegin = matrix.rowBegin.data();
     pattern.colsIndex = matrix.colsIndex.data();
 
-    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchNestedDissectionOrderingMethod>();
     ordering->d_nbThreads.setValue(nbThreads);
     sofa::type::vector<int> perm(n);
     invPerm.resize(n);
     ordering->computePermutation(pattern, perm.data(), invPerm.data());
     return perm;
+}
+
+/// Adjacency graph of a symmetric matrix pattern, without the diagonal
+void buildGraph(const MatrixType& matrix, sofa::type::vector<int>& xadj, sofa::type::vector<int>& adj)
+{
+    const auto n = static_cast<int>(matrix.rowSize());
+    xadj.assign(1, 0);
+    adj.clear();
+    for (int i = 0; i < n; ++i)
+    {
+        for (auto p = matrix.rowBegin[i]; p < matrix.rowBegin[i + 1]; ++p)
+        {
+            if (static_cast<int>(matrix.colsIndex[p]) != i)
+            {
+                adj.push_back(static_cast<int>(matrix.colsIndex[p]));
+            }
+        }
+        xadj.push_back(static_cast<int>(adj.size()));
+    }
 }
 
 /// Number of non-zeros in the factor L of the LDL decomposition of the matrix
@@ -138,13 +160,13 @@ int factorNonZeros(MatrixType& matrix, sofa::core::behavior::BaseOrderingMethod*
 
 }
 
-TEST(ScotchOrderingMethod, methodName)
+TEST(ScotchNestedDissectionOrderingMethod, methodName)
 {
-    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
-    EXPECT_EQ(ordering->methodName(), "Scotch");
+    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchNestedDissectionOrderingMethod>();
+    EXPECT_EQ(ordering->methodName(), "ScotchNestedDissection");
 }
 
-TEST(ScotchOrderingMethod, validPermutation)
+TEST(ScotchNestedDissectionOrderingMethod, validPermutation)
 {
     for (MatrixType matrix : { pendulumMatrix(), gridLaplacian(10) })
     {
@@ -155,7 +177,7 @@ TEST(ScotchOrderingMethod, validPermutation)
 }
 
 /// The ordering must only depend on the input
-TEST(ScotchOrderingMethod, deterministic)
+TEST(ScotchNestedDissectionOrderingMethod, deterministic)
 {
     MatrixType matrix = gridLaplacian(20);
 
@@ -168,9 +190,9 @@ TEST(ScotchOrderingMethod, deterministic)
 }
 
 /// The number of threads can be chosen: the result is still a valid and reproducible permutation
-TEST(ScotchOrderingMethod, nbThreads)
+TEST(ScotchNestedDissectionOrderingMethod, nbThreads)
 {
-    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchNestedDissectionOrderingMethod>();
     EXPECT_EQ(ordering->d_nbThreads.getValue(), 1);
 
     MatrixType matrix = gridLaplacian(20);
@@ -187,7 +209,7 @@ TEST(ScotchOrderingMethod, nbThreads)
 }
 
 /// A negative number of threads falls back to the default behavior
-TEST(ScotchOrderingMethod, negativeNbThreads)
+TEST(ScotchNestedDissectionOrderingMethod, negativeNbThreads)
 {
     sofa::helper::logging::MessageDispatcher::addHandler(sofa::testing::MainGtestMessageHandler::getInstance());
 
@@ -202,11 +224,11 @@ TEST(ScotchOrderingMethod, negativeNbThreads)
 }
 
 /// The nested dissection must reduce the fill-in compared to the natural ordering
-TEST(ScotchOrderingMethod, reducesFillIn)
+TEST(ScotchNestedDissectionOrderingMethod, reducesFillIn)
 {
     MatrixType matrix = gridLaplacian(30);
 
-    const auto scotch = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    const auto scotch = sofa::core::objectmodel::New<sofascotch::ScotchNestedDissectionOrderingMethod>();
     const auto natural = sofa::core::objectmodel::New<sofa::component::linearsolver::ordering::NaturalOrderingMethod>();
 
     const int scotchNnz = factorNonZeros(matrix, scotch.get());
@@ -217,12 +239,12 @@ TEST(ScotchOrderingMethod, reducesFillIn)
 }
 
 /// Same factorization test as in Sofa.Metis, but using the Scotch ordering
-TEST(ScotchOrderingMethod, SparseLDLSolverFactorization)
+TEST(ScotchNestedDissectionOrderingMethod, SparseLDLSolverFactorization)
 {
     MatrixType matrix = pendulumMatrix();
 
     const LDLSolver::SPtr solver = sofa::core::objectmodel::New<LDLSolver>();
-    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchNestedDissectionOrderingMethod>();
     solver->l_orderingMethod.set(ordering.get());
 
     solver->init();
@@ -255,13 +277,13 @@ TEST(ScotchOrderingMethod, SparseLDLSolverFactorization)
 }
 
 /// The Scotch ordering is registered in the Eigen solvers when the plugin is initialized
-TEST(ScotchOrderingMethod, EigenSimplicialLDLT)
+TEST(ScotchNestedDissectionOrderingMethod, EigenSimplicialLDLT)
 {
     sofascotch::initializePlugin();
 
     using EigenSolver = sofa::component::linearsolver::direct::EigenSimplicialLDLT<SReal>;
     const EigenSolver::SPtr solver = sofa::core::objectmodel::New<EigenSolver>();
-    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchOrderingMethod>();
+    const auto ordering = sofa::core::objectmodel::New<sofascotch::ScotchNestedDissectionOrderingMethod>();
     solver->l_orderingMethod.set(ordering.get());
     solver->init();
 
@@ -287,7 +309,7 @@ TEST(ScotchOrderingMethod, EigenSimplicialLDLT)
 }
 
 /// The Eigen ordering builds the same graph as the component, hence the same permutation
-TEST(EigenScotchOrdering, sameAsScotchOrderingMethod)
+TEST(EigenScotchOrdering, sameAsScotchNestedDissectionOrderingMethod)
 {
     MatrixType matrix = gridLaplacian(12);
     const auto n = static_cast<int>(matrix.rowSize());
@@ -304,6 +326,190 @@ TEST(EigenScotchOrdering, sameAsScotchOrderingMethod)
     sofascotch::EigenScotchOrdering<int>::PermutationType permutation;
     eigenOrdering(map, permutation);
 
+    ASSERT_EQ(permutation.indices().size(), n);
+    for (int i = 0; i < n; ++i)
+    {
+        EXPECT_EQ(permutation.indices()(i), perm[i]);
+    }
+}
+
+/******************************************************************************
+ * Tests common to all the Scotch ordering components
+ ******************************************************************************/
+
+namespace
+{
+
+template<class TComponent, sofascotch::ScotchOrderingAlgorithm TAlgorithm>
+struct ScotchComponent
+{
+    using Component = TComponent;
+    static constexpr sofascotch::ScotchOrderingAlgorithm Algorithm = TAlgorithm;
+};
+
+template<class T>
+class ScotchOrderingComponent : public ::testing::Test
+{
+public:
+    using Component = typename T::Component;
+    static constexpr sofascotch::ScotchOrderingAlgorithm Algorithm = T::Algorithm;
+
+    static sofa::type::vector<int> computePermutation(MatrixType& matrix, sofa::type::vector<int>& invPerm)
+    {
+        const auto n = static_cast<int>(matrix.rowSize());
+        sofa::core::behavior::BaseOrderingMethod::SparseMatrixPattern pattern;
+        pattern.matrixSize = n;
+        pattern.numberOfNonZeros = static_cast<int>(matrix.colsIndex.size());
+        pattern.rowBegin = matrix.rowBegin.data();
+        pattern.colsIndex = matrix.colsIndex.data();
+
+        const auto ordering = sofa::core::objectmodel::New<Component>();
+        sofa::type::vector<int> perm(n);
+        invPerm.resize(n);
+        ordering->computePermutation(pattern, perm.data(), invPerm.data());
+        return perm;
+    }
+};
+
+using ScotchComponents = ::testing::Types<
+    ScotchComponent<sofascotch::ScotchNestedDissectionOrderingMethod, sofascotch::ScotchOrderingAlgorithm::NestedDissection>,
+    ScotchComponent<sofascotch::ScotchMinimumDegreeOrderingMethod, sofascotch::ScotchOrderingAlgorithm::MinimumDegree>,
+    ScotchComponent<sofascotch::ScotchMinimumFillOrderingMethod, sofascotch::ScotchOrderingAlgorithm::MinimumFill>,
+    ScotchComponent<sofascotch::ScotchGibbsPooleStockmeyerOrderingMethod, sofascotch::ScotchOrderingAlgorithm::GibbsPooleStockmeyer>
+>;
+
+MatrixType tridiagonalMatrix(const int n)
+{
+    MatrixType matrix;
+    matrix.resize(n, n);
+    for (int i = 0; i < n; ++i)
+    {
+        matrix.add(i, i, 2.);
+        if (i > 0) matrix.add(i, i - 1, -1.);
+        if (i < n - 1) matrix.add(i, i + 1, -1.);
+    }
+    matrix.compress();
+    return matrix;
+}
+
+}
+
+TYPED_TEST_SUITE(ScotchOrderingComponent, ScotchComponents);
+
+/// The method name is the key used in the Eigen solver factories
+TYPED_TEST(ScotchOrderingComponent, methodName)
+{
+    const auto ordering = sofa::core::objectmodel::New<typename TestFixture::Component>();
+    EXPECT_EQ(ordering->methodName(), std::string(TestFixture::Component::MethodName));
+    EXPECT_EQ(ordering->getOrderingAlgorithm(), TestFixture::Algorithm);
+    EXPECT_EQ(ordering->d_nbThreads.getValue(), 1);
+}
+
+TYPED_TEST(ScotchOrderingComponent, validAndDeterministicPermutation)
+{
+    for (MatrixType matrix : { pendulumMatrix(), gridLaplacian(15) })
+    {
+        sofa::type::vector<int> invPerm1, invPerm2;
+        const auto perm1 = TestFixture::computePermutation(matrix, invPerm1);
+        const auto perm2 = TestFixture::computePermutation(matrix, invPerm2);
+        expectValidPermutation(perm1, invPerm1);
+        EXPECT_EQ(perm1, perm2);
+        EXPECT_EQ(invPerm1, invPerm2);
+    }
+}
+
+/// The component computes the permutation of its algorithm
+TYPED_TEST(ScotchOrderingComponent, sameAsAlgorithm)
+{
+    MatrixType matrix = gridLaplacian(15);
+    const auto n = static_cast<int>(matrix.rowSize());
+    sofa::type::vector<int> xadj, adj;
+    buildGraph(matrix, xadj, adj);
+
+    sofa::type::vector<int> expectedPerm(n), expectedIperm(n);
+    ASSERT_TRUE(sofascotch::computeScotchOrdering(TestFixture::Algorithm, n, xadj.data(), adj.data(),
+        expectedPerm.data(), expectedIperm.data()));
+
+    sofa::type::vector<int> invPerm;
+    const auto perm = TestFixture::computePermutation(matrix, invPerm);
+    EXPECT_EQ(perm, expectedPerm);
+    EXPECT_EQ(invPerm, expectedIperm);
+}
+
+/// The factor of a tridiagonal matrix has no fill-in with any of these orderings
+TYPED_TEST(ScotchOrderingComponent, noFillInOnTridiagonalMatrix)
+{
+    const int n = 60;
+    MatrixType matrix = tridiagonalMatrix(n);
+    const auto ordering = sofa::core::objectmodel::New<typename TestFixture::Component>();
+    EXPECT_EQ(factorNonZeros(matrix, ordering.get()), n - 1);
+}
+
+/// SparseLDLSolver gives the same solution with every ordering
+TYPED_TEST(ScotchOrderingComponent, SparseLDLSolverSolution)
+{
+    MatrixType matrix = gridLaplacian(12);
+    const auto n = static_cast<int>(matrix.rowSize());
+
+    const LDLSolver::SPtr solver = sofa::core::objectmodel::New<LDLSolver>();
+    const auto ordering = sofa::core::objectmodel::New<typename TestFixture::Component>();
+    solver->l_orderingMethod.set(ordering.get());
+    solver->init();
+
+    VectorType expected(n), b(n), x(n);
+    for (int i = 0; i < n; ++i)
+    {
+        expected[i] = static_cast<SReal>(i % 5) - 2.;
+    }
+    matrix.mul(b, expected);
+
+    solver->invert(matrix);
+    solver->solve(matrix, x, b);
+    for (int i = 0; i < n; ++i)
+    {
+        EXPECT_NEAR(x[i], expected[i], 1e-10);
+    }
+}
+
+/// Each ordering is registered in the Eigen solvers under the name of its
+/// method, and the Eigen solver uses the same algorithm as the component
+TYPED_TEST(ScotchOrderingComponent, EigenSimplicialLDLT)
+{
+    sofascotch::initializePlugin();
+
+    using EigenSolver = sofa::component::linearsolver::direct::EigenSimplicialLDLT<SReal>;
+    const EigenSolver::SPtr solver = sofa::core::objectmodel::New<EigenSolver>();
+    const auto ordering = sofa::core::objectmodel::New<typename TestFixture::Component>();
+    solver->l_orderingMethod.set(ordering.get());
+    solver->init();
+
+    MatrixType matrix = gridLaplacian(10);
+    const auto n = static_cast<int>(matrix.rowSize());
+    VectorType expected(n), b(n), x(n);
+    for (int i = 0; i < n; ++i)
+    {
+        expected[i] = static_cast<SReal>(i % 7) - 3.;
+    }
+    matrix.mul(b, expected);
+
+    solver->invert(matrix);
+    EXPECT_NE(solver->d_componentState.getValue(), sofa::core::objectmodel::ComponentState::Invalid);
+    solver->solve(matrix, x, b);
+    for (int i = 0; i < n; ++i)
+    {
+        EXPECT_NEAR(x[i], expected[i], 1e-10);
+    }
+
+    // the Eigen ordering gives the same permutation as the component
+    sofa::type::vector<int> invPerm;
+    const auto perm = TestFixture::computePermutation(matrix, invPerm);
+    sofa::type::vector<SReal> values(matrix.colsIndex.size(), 1.);
+    const Eigen::Map<const Eigen::SparseMatrix<SReal, Eigen::ColMajor>> map(
+        n, n, static_cast<int>(matrix.colsIndex.size()),
+        matrix.rowBegin.data(), matrix.colsIndex.data(), values.data());
+    sofascotch::EigenScotchOrdering<int, TestFixture::Algorithm> eigenOrdering;
+    typename sofascotch::EigenScotchOrdering<int, TestFixture::Algorithm>::PermutationType permutation;
+    eigenOrdering(map, permutation);
     ASSERT_EQ(permutation.indices().size(), n);
     for (int i = 0; i < n; ++i)
     {

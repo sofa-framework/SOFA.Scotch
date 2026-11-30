@@ -184,9 +184,8 @@ struct ScotchContext
     ~ScotchContext() { if (initialized) SCOTCH_contextExit(&context); }
 };
 
-}
-
-bool computeScotchNestedDissection(
+/// Computes an ordering of the graph with the given Scotch strategy
+bool computeScotchOrdering(const std::string& orderingStrategy,
     const int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
     const int nbThreads)
 {
@@ -212,7 +211,6 @@ bool computeScotchNestedDissection(
         return false;
     }
 
-    static const std::string orderingStrategy = buildOrderingStrategy({});
     if (SCOTCH_stratGraphOrder(&strategy.strategy, orderingStrategy.c_str()) != 0)
     {
         msg_error("Scotch") << "Invalid Scotch ordering strategy";
@@ -293,6 +291,54 @@ bool computeScotchNestedDissection(
     }
 
     return true;
+}
+
+/// Strategy ordering the whole (compressed) graph with a single method
+std::string wholeGraphStrategy(const std::string& method)
+{
+    return "c{rat=" + toString(OrderingStrategyParameters{}.compressionRatio)
+        + ",cpr=" + method + ",unc=" + method + "}";
+}
+
+/// Strategy for the leaf ordering methods applied on the whole graph, without
+/// column block amalgamation (see OrderingStrategyParameters::leafMinColumnBlockSize)
+std::string wholeGraphLeafMethodStrategy(const char method)
+{
+    return wholeGraphStrategy(std::string(1, method) + "{cmin="
+        + std::to_string(OrderingStrategyParameters{}.leafMinColumnBlockSize) + ",cmax=100000,frat=0.0}");
+}
+
+const std::string& orderingStrategy(const ScotchOrderingAlgorithm algorithm)
+{
+    static const std::string nestedDissection = buildOrderingStrategy({});
+    static const std::string minimumDegree = wholeGraphLeafMethodStrategy('d');
+    static const std::string minimumFill = wholeGraphLeafMethodStrategy('f');
+    static const std::string gibbsPooleStockmeyer = wholeGraphStrategy("g");
+
+    switch (algorithm)
+    {
+        case ScotchOrderingAlgorithm::MinimumDegree: return minimumDegree;
+        case ScotchOrderingAlgorithm::MinimumFill: return minimumFill;
+        case ScotchOrderingAlgorithm::GibbsPooleStockmeyer: return gibbsPooleStockmeyer;
+        case ScotchOrderingAlgorithm::NestedDissection:
+        default: return nestedDissection;
+    }
+}
+
+}
+
+bool computeScotchOrdering(const ScotchOrderingAlgorithm algorithm,
+    const int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
+    const int nbThreads)
+{
+    return computeScotchOrdering(orderingStrategy(algorithm), nbVertices, xadj, adj, perm, iperm, nbThreads);
+}
+
+bool computeScotchNestedDissection(
+    const int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
+    const int nbThreads)
+{
+    return computeScotchOrdering(ScotchOrderingAlgorithm::NestedDissection, nbVertices, xadj, adj, perm, iperm, nbThreads);
 }
 
 }

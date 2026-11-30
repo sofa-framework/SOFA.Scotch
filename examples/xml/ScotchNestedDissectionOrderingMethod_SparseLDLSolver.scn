@@ -3,13 +3,13 @@
     Beam under gravity, solved with SparseLDLSolver.
     The fill-reducing permutation applied before the LDL^T factorization is
     computed by the nested dissection algorithm of the Scotch library.
-    Replace ScotchOrderingMethod by MetisOrderingMethod (plugin Sofa.Metis),
+    Replace ScotchNestedDissectionOrderingMethod by MetisOrderingMethod (plugin Sofa.Metis),
     AMDOrderingMethod or NaturalOrderingMethod to compare the ordering methods.
 -->
 <Node name="root" dt="0.02" gravity="0 -10 0">
 
     <Node name="plugins">
-        <RequiredPlugin pluginName="SOFA.Scotch"/> <!-- Needed to use components [ScotchOrderingMethod] -->
+        <RequiredPlugin pluginName="SOFA.Scotch"/> <!-- Needed to use components [ScotchNestedDissectionOrderingMethod] -->
         <RequiredPlugin pluginName="Sofa.Component.Constraint.Projective"/> <!-- Needed to use components [FixedProjectiveConstraint] -->
         <RequiredPlugin pluginName="Sofa.Component.Engine.Select"/> <!-- Needed to use components [BoxROI] -->
         <RequiredPlugin pluginName="Sofa.Component.IntegrationScheme.Backward"/> <!-- Needed to use components [EulerImplicitIntegrationScheme] -->
@@ -29,7 +29,7 @@
     <Node name="Beam">
         <EulerImplicitIntegrationScheme name="odesolver" rayleighStiffness="0.1" rayleighMass="0.1" />
 
-        <ScotchOrderingMethod name="ordering"/>
+        <ScotchNestedDissectionOrderingMethod name="ordering"/>
         <SparseLDLSolver name="linearSolver" template="CompressedRowSparseMatrixMat3x3" orderingMethod="@ordering"/>
 
         <MechanicalObject name="DoFs" />

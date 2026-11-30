@@ -23,6 +23,7 @@
 
 #include <SOFA.Scotch/config.h>
 
+
 namespace sofascotch
 {
 
@@ -50,6 +51,31 @@ namespace sofascotch
  * \return true on success. On failure, perm and iperm are set to the identity.
  */
 SOFA_SCOTCH_API bool computeScotchNestedDissection(
+    int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
+    int nbThreads = 1);
+
+/// Ordering algorithms of Scotch
+enum class ScotchOrderingAlgorithm
+{
+    /// Nested dissection (see computeScotchNestedDissection)
+    NestedDissection,
+    /// Halo approximate minimum degree, on the whole graph
+    MinimumDegree,
+    /// Halo approximate minimum fill, on the whole graph
+    MinimumFill,
+    /// Gibbs-Poole-Stockmeyer bandwidth reduction, on the whole graph
+    GibbsPooleStockmeyer
+};
+
+/**
+ * Computes a fill-reducing ordering of a graph with one of the Scotch ordering
+ * algorithms. The input, the output and the execution context are the same as
+ * in computeScotchNestedDissection. For all the algorithms, the graph is first
+ * compressed (vertices with the same neighbors, e.g. the dofs of a node, are
+ * merged) if it is worth it.
+ */
+SOFA_SCOTCH_API bool computeScotchOrdering(
+    ScotchOrderingAlgorithm algorithm,
     int nbVertices, const int* xadj, const int* adj, int* perm, int* iperm,
     int nbThreads = 1);
 
